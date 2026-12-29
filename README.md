@@ -115,3 +115,13 @@ npx wrangler kv namespace create LIMITS
 4. Push to `main`, or run the "Deploy GitHub Pages" workflow by hand. The workflow sets Vite's base to `/EMily/` so local `npm run dev` still uses `/`.
 
 Until `VITE_API_BASE` is set, the site still opens and every local tool works. The AI buttons stay off because there is no drawing server.
+
+## Lists
+
+This repo also has **Lists**, a separate phone-installable to-do and shopping app in `lists/`. It does not change the manga studio, and the GitHub Pages build still publishes only EMily.
+
+```bash
+npm run lists:dev
+```
+
+See `lists/README.md` for install steps. A web app cannot be a lock-screen widget; the home screen icon opens a compact list you can edit in place.

@@ -1,0 +1,153 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { FullApp } from './components/FullApp'
+import { WidgetView } from './components/WidgetView'
+import { loadState, newId, saveState } from './storage'
+import type { ListItem, ListKind, ListsState, WidgetPrefs } from './types'
+import { readLaunch, writeView, type AppView } from './view'
+
+function itemsFor(state: ListsState, kind: ListKind): ListItem[] {
+  return kind === 'todo' ? state.todos : state.shopping
+}
+
+function withItems(state: ListsState, kind: ListKind, items: ListItem[]): ListsState {
+  return kind === 'todo' ? { ...state, todos: items } : { ...state, shopping: items }
+}
+
+export default function App() {
+  const launch = useMemo(() => readLaunch(), [])
+  const loaded = useMemo(() => loadState(), [])
+  const [state, setState] = useState<ListsState>(() => {
+    const initial = launch.list
+      ? { ...loaded.state, widget: { ...loaded.state.widget, list: launch.list } }
+      : loaded.state
+    saveState(initial)
+    return initial
+  })
+  const stateRef = useRef(state)
+  const [view, setView] = useState<AppView>(launch.view)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [undo, setUndo] = useState<{ kind: ListKind; items: ListItem[] } | null>(null)
+
+  const commit = (updater: (current: ListsState) => ListsState) => {
+    const next = updater(stateRef.current)
+    stateRef.current = next
+    setSaveError(saveState(next))
+    setState(next)
+  }
+
+  useEffect(() => {
+    writeView(view)
+    document.documentElement.dataset.view = view
+    document.body.dataset.view = view
+  }, [view])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => {
+      setToast(null)
+      setUndo(null)
+    }, 4200)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const updateItems = (kind: ListKind, updater: (items: ListItem[]) => ListItem[]) => {
+    commit((current) => withItems(current, kind, updater(itemsFor(current, kind))))
+  }
+
+  const addItem = (kind: ListKind, label: string, qty = 1) => {
+    const text = label.trim()
+    if (!text) return
+    updateItems(kind, (items) => [
+      { id: newId(), text: text.slice(0, 120), done: false, qty: Math.min(99, Math.max(1, qty)), createdAt: Date.now() },
+      ...items,
+    ])
+  }
+
+  const toggleItem = (kind: ListKind, id: string) => {
+    updateItems(kind, (items) => items.map((item) => (item.id === id ? { ...item, done: !item.done } : item)))
+  }
+
+  const renameItem = (kind: ListKind, id: string, label: string) => {
+    const text = label.trim()
+    if (!text) return
+    updateItems(kind, (items) => items.map((item) => (item.id === id ? { ...item, text: text.slice(0, 120) } : item)))
+  }
+
+  const setQty = (kind: ListKind, id: string, qty: number) => {
+    updateItems(kind, (items) =>
+      items.map((item) => (item.id === id ? { ...item, qty: Math.min(99, Math.max(1, qty)) } : item)),
+    )
+  }
+
+  const removeItem = (kind: ListKind, id: string) => {
+    const previous = itemsFor(stateRef.current, kind)
+    updateItems(kind, (items) => items.filter((item) => item.id !== id))
+    setUndo({ kind, items: previous })
+    setToast('Item removed')
+  }
+
+  const clearDone = (kind: ListKind) => {
+    const previous = itemsFor(stateRef.current, kind)
+    if (!previous.some((item) => item.done)) return
+    updateItems(kind, (items) => items.filter((item) => !item.done))
+    setUndo({ kind, items: previous })
+    setToast('Checked items cleared')
+  }
+
+  const restoreUndo = () => {
+    if (!undo) return
+    commit((current) => withItems(current, undo.kind, undo.items))
+    setUndo(null)
+    setToast(null)
+  }
+
+  const updateWidget = (patch: Partial<WidgetPrefs>) => {
+    commit((current) => ({ ...current, widget: { ...current.widget, ...patch } }))
+  }
+
+  const openView = (next: AppView) => setView(next)
+
+  return (
+    <div className={`shell shell-${view}`} style={{ ['--accent' as string]: state.widget.accent }}>
+      {(loaded.warning || saveError) && (
+        <p className="banner" role="status">
+          {saveError || loaded.warning}
+        </p>
+      )}
+      {view === 'widget' ? (
+        <WidgetView
+          state={state}
+          onAdd={addItem}
+          onToggle={toggleItem}
+          onRename={renameItem}
+          onRemove={removeItem}
+          onWidget={updateWidget}
+          onOpenApp={() => openView('app')}
+        />
+      ) : (
+        <FullApp
+          state={state}
+          onAdd={addItem}
+          onToggle={toggleItem}
+          onRename={renameItem}
+          onQty={setQty}
+          onRemove={removeItem}
+          onClearDone={clearDone}
+          onWidget={updateWidget}
+          onOpenWidget={() => openView('widget')}
+        />
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast}</span>
+          {undo && (
+            <button type="button" className="text-btn" onClick={restoreUndo}>
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
