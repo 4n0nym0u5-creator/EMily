@@ -1,4 +1,4 @@
-const CACHE = 'lists-shell-v2'
+const CACHE = 'lists-shell-v3'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
