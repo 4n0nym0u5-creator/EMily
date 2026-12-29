@@ -1,0 +1,56 @@
+{
+  "id": "./",
+  "name": "Day",
+  "short_name": "Day",
+  "description": "To-do lists, shopping lists, and a fasting schedule that stay on this phone.",
+  "start_url": "./?view=widget",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a2420",
+  "theme_color": "#1a2420",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "To-do list",
+      "short_name": "To-do",
+      "url": "./?view=widget&list=todo"
+    },
+    {
+      "name": "Shopping list",
+      "short_name": "Shopping",
+      "url": "./?view=widget&list=shopping"
+    },
+    {
+      "name": "Fasting",
+      "short_name": "Fast",
+      "url": "./?view=app&tab=fast"
+    }
+  ]
+}
