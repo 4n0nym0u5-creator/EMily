@@ -23,6 +23,7 @@ export interface EatingSession {
   windowStart: number
   windowEnd: number
   nextEatAt: number
+  late: boolean
   meals: MealLog[]
 }
 
@@ -91,6 +92,10 @@ function defaultWindow(now: number): { start: number; end: number } {
   }
 }
 
+function isAfterDefaultEnd(ms: number): boolean {
+  return ms > defaultWindow(ms).end
+}
+
 function mealKindFor(ms: number): MealKind {
   const hour = new Date(ms).getHours()
   if (hour >= 5 && hour < 11) return 'breakfast'
@@ -100,16 +105,14 @@ function mealKindFor(ms: number): MealKind {
   return 'snack'
 }
 
-function mealTitle(kind: MealKind, late: boolean): string {
-  if (late) return 'Late meal'
+function mealTitle(kind: MealKind): string {
   if (kind === 'breakfast') return 'Breakfast'
   if (kind === 'lunch') return 'Lunch'
   if (kind === 'dinner') return 'Dinner'
   return 'Snack'
 }
 
-function mealIdea(kind: MealKind, late: boolean): string {
-  if (late) return 'Something simple you can eat after work, then stop when the window ends.'
+function mealIdea(kind: MealKind): string {
   if (kind === 'breakfast') return 'Eggs or yoghurt with fruit.'
   if (kind === 'lunch') return 'Protein, vegetables, and a grain.'
   if (kind === 'dinner') return 'A filling plate with protein and vegetables.'
@@ -117,11 +120,11 @@ function mealIdea(kind: MealKind, late: boolean): string {
 }
 
 function nextEatAfter(session: Omit<EatingSession, 'nextEatAt'>): number {
-  if (session.lastMealAt > session.windowEnd) return session.lastMealAt + FASTING_MS
+  if (session.late || session.lastMealAt > session.windowEnd) return session.lastMealAt + FASTING_MS
   return session.windowEnd + FASTING_MS
 }
 
-function openSession(meal: MealLog): EatingSession {
+function openNormalSession(meal: MealLog): EatingSession {
   const windowStart = meal.at
   const windowEnd = meal.at + EATING_MS
   const base = {
@@ -129,9 +132,27 @@ function openSession(meal: MealLog): EatingSession {
     lastMealAt: meal.at,
     windowStart,
     windowEnd,
+    late: false,
     meals: [meal],
   }
   return { ...base, nextEatAt: nextEatAfter(base) }
+}
+
+function openLateSession(meal: MealLog): EatingSession {
+  const day = defaultWindow(meal.at)
+  const base = {
+    firstMealAt: meal.at,
+    lastMealAt: meal.at,
+    windowStart: day.start,
+    windowEnd: day.end,
+    late: true,
+    meals: [meal],
+  }
+  return { ...base, nextEatAt: nextEatAfter(base) }
+}
+
+function openSession(meal: MealLog): EatingSession {
+  return isAfterDefaultEnd(meal.at) ? openLateSession(meal) : openNormalSession(meal)
 }
 
 export function sessionsFrom(meals: MealLog[]): EatingSession[] {
@@ -145,6 +166,7 @@ export function sessionsFrom(meals: MealLog[]): EatingSession[] {
     }
     current.meals.push(meal)
     current.lastMealAt = Math.max(current.lastMealAt, meal.at)
+    if (meal.at > current.windowEnd) current.late = true
     current.nextEatAt = nextEatAfter(current)
   }
   return sessions
@@ -152,24 +174,73 @@ export function sessionsFrom(meals: MealLog[]): EatingSession[] {
 
 function recommendedMeals(start: number, end: number, logged: MealLog[]): RecommendedMeal[] {
   const slots = [start, start + 4 * 60 * 60 * 1000, end - 30 * 60 * 1000]
-  const late = new Date(start).getHours() >= 21 || new Date(start).getHours() < 5
-  return slots.map((at, index) => {
-    const kind = index === 0 ? mealKindFor(at) : mealKindFor(at)
-    const isLate = late && index === 0
+  return slots.map((at) => {
+    const kind = mealKindFor(at)
     const nearby = logged.some((meal) => Math.abs(meal.at - at) <= 90 * 60 * 1000)
     return {
       at,
       kind,
-      title: mealTitle(kind, isLate),
-      idea: mealIdea(kind, isLate),
+      title: mealTitle(kind),
+      idea: mealIdea(kind),
       logged: nearby,
     }
   })
 }
 
+function nextMealOnly(at: number): RecommendedMeal[] {
+  const kind = mealKindFor(at)
+  return [
+    {
+      at,
+      kind,
+      title: 'Next meal',
+      idea: mealIdea(kind),
+      logged: false,
+    },
+  ]
+}
+
 function latestSession(meals: MealLog[]): EatingSession | null {
   const sessions = sessionsFrom(meals)
   return sessions[sessions.length - 1] ?? null
+}
+
+function latePlan(session: EatingSession, now: number): FastPlan {
+  const nextEatAt = session.nextEatAt
+  if (now < nextEatAt) {
+    return {
+      phase: 'fasting',
+      now,
+      windowStart: session.windowStart,
+      windowEnd: session.windowEnd,
+      stopEatingAt: session.lastMealAt,
+      nextEatAt,
+      firstMealAt: session.firstMealAt,
+      lastMealAt: session.lastMealAt,
+      shifted: false,
+      lateMeal: true,
+      headline: `Eat next at ${formatWhen(nextEatAt, now)}`,
+      detail: `Late meal logged at ${formatWhen(session.lastMealAt, now)}, after the eating window. The fast starts from that meal. Next recommended meal is ${formatWhen(nextEatAt, now)}, 16 hours later.`,
+      meals: nextMealOnly(nextEatAt),
+      sessionMeals: session.meals,
+    }
+  }
+  return {
+    phase: 'ready',
+    now,
+    windowStart: nextEatAt,
+    windowEnd: nextEatAt + EATING_MS,
+    stopEatingAt: nextEatAt + EATING_MS,
+    nextEatAt,
+    firstMealAt: session.firstMealAt,
+    lastMealAt: session.lastMealAt,
+    shifted: false,
+    lateMeal: true,
+    headline: `Time to eat, from ${formatWhen(nextEatAt, now)}`,
+    detail: `The 16-hour fast after the late meal ended at ${formatWhen(nextEatAt, now)}. Log the first meal and the stop time will be 8 hours after that meal.`,
+    meals: recommendedMeals(nextEatAt, nextEatAt + EATING_MS, []),
+    sessionMeals: [],
+  }
 }
 
 export function planFast(meals: MealLog[], now = Date.now()): FastPlan {
@@ -213,28 +284,31 @@ export function planFast(meals: MealLog[], now = Date.now()): FastPlan {
         sessionMeals: [],
       }
     }
-    const tomorrowStart = defaults.start + 24 * 60 * 60 * 1000
+    const lateNext = now + FASTING_MS
     return {
       phase: 'default-ended',
       now,
       windowStart: defaults.start,
       windowEnd: defaults.end,
       stopEatingAt: defaults.end,
-      nextEatAt: now,
+      nextEatAt: lateNext,
       firstMealAt: null,
       lastMealAt: null,
       shifted: false,
       lateMeal: true,
       headline: 'Default window has ended',
-      detail: `The usual window was ${formatClock(defaults.start)} to ${formatClock(defaults.end)}. If work means you can only eat now, log the meal. The window will shift to 8 hours from that first meal, instead of staying on noon to 8pm. If you wait, the next default start is ${formatWhen(tomorrowStart, now)}.`,
-      meals: recommendedMeals(now, now + EATING_MS, []),
+      detail: `The usual window was ${formatClock(defaults.start)} to ${formatClock(defaults.end)}. If work means you can only eat now, log the meal. That is a late meal: the fast starts then, and the next recommended meal is 16 hours later.`,
+      meals: nextMealOnly(lateNext),
       sessionMeals: [],
     }
   }
 
+  if (session.late || session.lastMealAt > session.windowEnd) {
+    return latePlan(session, now)
+  }
+
   const shifted =
     new Date(session.windowStart).getHours() !== 12 || new Date(session.windowStart).getMinutes() !== 0
-  const lateMeal = session.lastMealAt > session.windowEnd
   const sessionMeals = session.meals
   const recs = recommendedMeals(session.windowStart, session.windowEnd, sessionMeals)
 
@@ -249,7 +323,7 @@ export function planFast(meals: MealLog[], now = Date.now()): FastPlan {
       firstMealAt: session.firstMealAt,
       lastMealAt: session.lastMealAt,
       shifted,
-      lateMeal,
+      lateMeal: false,
       headline: `Stop eating at ${formatWhen(session.windowEnd, now)}`,
       detail: `First meal was ${formatWhen(session.firstMealAt, now)}. This eating window runs until ${formatWhen(session.windowEnd, now)}, 8 hours later.${
         shifted ? ' The window moved with the first meal.' : ''
@@ -270,11 +344,9 @@ export function planFast(meals: MealLog[], now = Date.now()): FastPlan {
       firstMealAt: session.firstMealAt,
       lastMealAt: session.lastMealAt,
       shifted,
-      lateMeal,
+      lateMeal: false,
       headline: `Eat next at ${formatWhen(session.nextEatAt, now)}`,
-      detail: lateMeal
-        ? `A meal at ${formatWhen(session.lastMealAt, now)} was after the stop time, so the next eating time moved to 16 hours after that meal.`
-        : `The eating window closed at ${formatWhen(session.windowEnd, now)}. Fast for 16 hours, then eat again at ${formatWhen(session.nextEatAt, now)}.`,
+      detail: `The eating window closed at ${formatWhen(session.windowEnd, now)}. Fast for 16 hours, then eat again at ${formatWhen(session.nextEatAt, now)}.`,
       meals: recs,
       sessionMeals,
     }
@@ -290,7 +362,7 @@ export function planFast(meals: MealLog[], now = Date.now()): FastPlan {
     firstMealAt: session.firstMealAt,
     lastMealAt: session.lastMealAt,
     shifted: true,
-    lateMeal,
+    lateMeal: false,
     headline: `Time to eat, from ${formatWhen(session.nextEatAt, now)}`,
     detail: `The fast ended at ${formatWhen(session.nextEatAt, now)}. Log the first meal and the stop time will be 8 hours after that meal.`,
     meals: recommendedMeals(session.nextEatAt, session.nextEatAt + EATING_MS, []),

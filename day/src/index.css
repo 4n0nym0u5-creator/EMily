@@ -479,6 +479,11 @@ h2 { font-size: 1.15rem; }
   font-size: 0.78rem;
 }
 .fast-times dd { margin: 4px 0 0; font-weight: 700; }
+.fast-times .is-next {
+  grid-column: 1 / -1;
+  background: rgba(61, 139, 110, 0.28);
+}
+.fast-times .is-next dd { font-size: 1.25rem; }
 .meal-kinds { margin-top: 12px; }
 .meal-actions {
   display: grid;

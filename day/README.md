@@ -11,9 +11,8 @@ The compact view is meant to open from the home screen icon. You can tick, edit,
 - Default eating window is 12:00pm to 8:00pm, an 8-hour window with 16 hours of fasting after it.
 - Log every meal, including lunch, with **I ate now** or a time picker if you ate earlier.
 - After the first meal of a window, the recommended stop time is that meal plus 8 hours. A first meal at 12:03pm means stop at 8:03pm.
-- If the first meal is late, for example 9:15pm, the window shifts to 9:15pm–5:15am and the next eating time becomes 9:15pm the next evening.
-- If a meal is logged after the stop time, the next eating time moves to 16 hours after that late meal.
-- Recommended meal times follow the current window.
+- A meal logged after the day's eating window is a late meal. Day records it, starts the fast from that meal, and recommends the next meal 16 hours later. A meal at 9:15pm means eat next at 1:15pm the next day. It does not keep an eating window open until 5:15am.
+- Recommended meal times follow the current window. After a late meal, Day shows that next eating time clearly.
 
 ## Build and serve
 

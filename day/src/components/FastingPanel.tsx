@@ -37,7 +37,11 @@ export function FastingPanel({ meals, now, onLog, onUpdate, onRemove }: FastingP
     <div className="fast-stack">
       <section className="panel fast-hero">
         <p className="kicker">
-          {plan.phase === 'eating' || plan.phase === 'default-open' ? 'Eating window' : 'Fasting'}
+          {plan.phase === 'eating' || plan.phase === 'default-open'
+            ? 'Eating window'
+            : plan.lateMeal && plan.lastMealAt
+              ? 'Late meal'
+              : 'Fasting'}
         </p>
         <h2>{plan.headline}</h2>
         <p>{plan.detail}</p>
@@ -49,10 +53,10 @@ export function FastingPanel({ meals, now, onLog, onUpdate, onRemove }: FastingP
             </dd>
           </div>
           <div>
-            <dt>Stop eating</dt>
+            <dt>{plan.lateMeal ? 'Late meal' : 'Stop eating'}</dt>
             <dd>{formatWhen(plan.stopEatingAt, now)}</dd>
           </div>
-          <div>
+          <div className={plan.lateMeal ? 'is-next' : undefined}>
             <dt>Eat next</dt>
             <dd>{formatWhen(plan.nextEatAt, now)}</dd>
           </div>
@@ -109,7 +113,11 @@ export function FastingPanel({ meals, now, onLog, onUpdate, onRemove }: FastingP
 
       <section className="panel">
         <h2>Recommended meals</h2>
-        <p>These times follow the current 8-hour window. They are a schedule, not medical advice.</p>
+        <p>
+          {plan.lateMeal
+            ? 'After a late meal, the next recommended meal is 16 hours later. This is a schedule, not medical advice.'
+            : 'These times follow the current 8-hour window. They are a schedule, not medical advice.'}
+        </p>
         <ul className="meal-recs">
           {plan.meals.map((item) => (
             <li key={item.at} className={item.logged ? 'is-done' : ''}>
