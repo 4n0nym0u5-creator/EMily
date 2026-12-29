@@ -40,7 +40,9 @@ export default function App() {
     writeView(view)
     document.documentElement.dataset.view = view
     document.body.dataset.view = view
-  }, [view])
+    document.body.dataset.wallpaper = state.widget.wallpaper
+    document.body.dataset.ink = state.widget.ink
+  }, [view, state.widget.wallpaper, state.widget.ink])
 
   useEffect(() => {
     if (!toast) return
@@ -109,7 +111,16 @@ export default function App() {
   const openView = (next: AppView) => setView(next)
 
   return (
-    <div className={`shell shell-${view}`} style={{ ['--accent' as string]: state.widget.accent }}>
+    <>
+      {view === 'widget' && <div className={`wallpaper wallpaper-${state.widget.wallpaper}`} aria-hidden="true" />}
+    <div
+      className={`shell shell-${view}`}
+      data-ink={view === 'widget' ? state.widget.ink : undefined}
+      style={{
+        ['--accent' as string]: state.widget.accent,
+        ['--card-alpha' as string]: String(state.widget.opacity),
+      }}
+    >
       {(loaded.warning || saveError) && (
         <p className="banner" role="status">
           {saveError || loaded.warning}
@@ -149,5 +160,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </>
   )
 }

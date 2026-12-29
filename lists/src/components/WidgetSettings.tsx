@@ -1,4 +1,4 @@
-import { ACCENTS, type TextScale, type WidgetList, type WidgetPrefs } from '../types'
+import { ACCENTS, WALLPAPERS, type InkId, type TextScale, type WallpaperId, type WidgetList, type WidgetPrefs } from '../types'
 
 interface WidgetSettingsProps {
   prefs: WidgetPrefs
@@ -64,8 +64,8 @@ export function WidgetSettings({ prefs, onChange, onClose }: WidgetSettingsProps
           See-through
           <input
             type="range"
-            min={12}
-            max={92}
+            min={8}
+            max={88}
             value={Math.round(prefs.opacity * 100)}
             onChange={(event) => onChange({ opacity: Number(event.target.value) / 100 })}
           />
@@ -84,6 +84,39 @@ export function WidgetSettings({ prefs, onChange, onClose }: WidgetSettingsProps
                 type="button"
                 className={`chip ${prefs.textScale === value ? 'is-on' : ''}`}
                 onClick={() => onChange({ textScale: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="field">
+          <legend>Wallpaper</legend>
+          <div className="choice-row">
+            {WALLPAPERS.map((paper) => (
+              <button
+                key={paper.id}
+                type="button"
+                className={`chip ${prefs.wallpaper === paper.id ? 'is-on' : ''}`}
+                onClick={() => onChange({ wallpaper: paper.id as WallpaperId, ink: paper.ink })}
+              >
+                {paper.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="field">
+          <legend>Text</legend>
+          <div className="choice-row">
+            {([
+              ['light', 'Light'],
+              ['dark', 'Dark'],
+            ] as [InkId, string][]).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`chip ${prefs.ink === value ? 'is-on' : ''}`}
+                onClick={() => onChange({ ink: value })}
               >
                 {label}
               </button>

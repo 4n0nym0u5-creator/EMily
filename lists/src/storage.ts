@@ -1,4 +1,15 @@
-import { ACCENTS, DEFAULT_WIDGET, type ListItem, type ListsState, type TextScale, type WidgetList, type WidgetPrefs } from './types'
+import {
+  ACCENTS,
+  DEFAULT_WIDGET,
+  WALLPAPERS,
+  type InkId,
+  type ListItem,
+  type ListsState,
+  type TextScale,
+  type WallpaperId,
+  type WidgetList,
+  type WidgetPrefs,
+} from './types'
 
 export const STORAGE_KEY = 'lists-app-v1'
 
@@ -51,18 +62,30 @@ function normalizeScale(value: unknown): TextScale {
   return value === 's' || value === 'm' || value === 'l' ? value : DEFAULT_WIDGET.textScale
 }
 
+function normalizeWallpaper(value: unknown): WallpaperId {
+  return WALLPAPERS.some((paper) => paper.id === value) ? (value as WallpaperId) : DEFAULT_WIDGET.wallpaper
+}
+
+function normalizeInk(value: unknown, wallpaper: WallpaperId): InkId {
+  if (value === 'light' || value === 'dark') return value
+  return WALLPAPERS.find((paper) => paper.id === wallpaper)?.ink ?? DEFAULT_WIDGET.ink
+}
+
 function normalizeWidget(raw: unknown): WidgetPrefs {
   const source = isRecord(raw) ? raw : {}
   const accent = text(source.accent, DEFAULT_WIDGET.accent)
+  const wallpaper = normalizeWallpaper(source.wallpaper)
   return {
     list: normalizeList(source.list),
     maxItems: clamp(Math.round(num(source.maxItems, DEFAULT_WIDGET.maxItems)), 3, 12),
     hideDone: source.hideDone !== false,
-    opacity: clamp(num(source.opacity, DEFAULT_WIDGET.opacity), 0.12, 0.92),
+    opacity: clamp(num(source.opacity, DEFAULT_WIDGET.opacity), 0.08, 0.88),
     textScale: normalizeScale(source.textScale),
     accent: ACCENTS.includes(accent as (typeof ACCENTS)[number]) ? accent : DEFAULT_WIDGET.accent,
     title: text(source.title, DEFAULT_WIDGET.title).trim().slice(0, 24) || DEFAULT_WIDGET.title,
     showAdd: source.showAdd !== false,
+    wallpaper,
+    ink: normalizeInk(source.ink, wallpaper),
   }
 }
 

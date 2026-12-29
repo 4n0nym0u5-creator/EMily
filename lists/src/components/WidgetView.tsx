@@ -42,7 +42,7 @@ function ListCard({
   const left = items.filter((item) => !item.done).length
 
   return (
-    <section className="glass-card" style={{ ['--card-alpha' as string]: String(prefs.opacity) }}>
+    <section className="glass-card">
       <header className="card-head">
         <h2>{title}</h2>
         <p>{left === 0 ? 'All done' : `${left} left`}</p>
@@ -117,7 +117,7 @@ export function WidgetView({ state, onAdd, onToggle, onRename, onRemove, onWidge
           onRemove={onRemove}
         />
       )}
-      <p className="widget-note">Tick, edit, or add here. This is the compact list for the home screen icon.</p>
+      <p className="widget-note">Tick, edit, or add here. The cards stay see-through so the wallpaper shows behind them.</p>
       <button type="button" className="btn btn-primary widget-open" onClick={onOpenApp}>
         Open full lists
       </button>

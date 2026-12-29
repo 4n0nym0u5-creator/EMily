@@ -118,10 +118,13 @@ Until `VITE_API_BASE` is set, the site still opens and every local tool works. T
 
 ## Lists
 
-This repo also has **Lists**, a separate phone-installable to-do and shopping app in `lists/`. It does not change the manga studio, and the GitHub Pages build still publishes only EMily.
+This repo also has **Lists**, a separate phone-installable to-do and shopping app in `lists/`. It does not change the manga studio, and the GitHub Pages build still publishes only EMily. `lists/` has its own `package.json` and builds to `lists/dist`.
 
 ```bash
-npm run lists:dev
+cd lists
+npm install
+npm run build
+npm run preview
 ```
 
-See `lists/README.md` for install steps. A web app cannot be a lock-screen widget; the home screen icon opens a compact list you can edit in place.
+See `lists/README.md` for install steps. A web app cannot be a lock-screen widget; the home screen icon opens a compact see-through list you can edit in place.
